@@ -2,7 +2,7 @@
 
 Plano pessoal de compras de criptomoedas na Kraken Pro, com um aporte mensal fixo e compras por patamares do preço do BTC. Este repositório tem o site, que calcula quanto comprar em cada ativo. O bot que avisa dos patamares está num repositório privado.
 
-**Site:** https://randreoliveira-hash.github.io/plano-crypto/
+**Site:** https://wwwhysoserious.github.io/plano-crypto/
 
 > Aviso: é um plano pessoal, não é aconselhamento financeiro. O bot só avisa. Cada compra e venda é feita pelo titular, na Kraken Pro.
 

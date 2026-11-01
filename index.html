@@ -696,7 +696,7 @@ function update(){
     if(buy>0.005){el('b_'+c.sym).textContent=fmt(buy);chip.classList.remove('zero');totBuy+=buy;
       const qd=ep?buy/ep.p:0, dq=(ep&&ep.p<1)?2:6;
       el('bq_'+c.sym).textContent=ep?(' '+qd.toLocaleString('pt-PT',{minimumFractionDigits:dq,maximumFractionDigits:dq})+' '+c.sym):'';
-      COPIAR[c.sym]=ep?qd.toFixed(dq).replace('.',','):'';
+      COPIAR[c.sym]=ep?qd.toFixed(dq):'';
       el('cp_'+c.sym).hidden=!ep;
       el('n_'+c.sym).textContent=d>0.005?('desvio p/ meta: '+fmt(d)):'em linha com a meta';}
     else{el('b_'+c.sym).textContent='nada hoje';chip.classList.add('zero');el('bq_'+c.sym).textContent='';COPIAR[c.sym]='';el('cp_'+c.sym).hidden=true;
