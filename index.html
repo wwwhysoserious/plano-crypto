@@ -209,7 +209,7 @@ const COINS=[
  {sym:'SOL', name:'Solana',   cg:'solana',   kr:['SOL'],          w:20, color:'#14f195', fg:'#05261a', icon:'https://coin-images.coingecko.com/coins/images/4128/small/solana.png?1718769756'},
  {sym:'HYPE',name:'Hyperliquid',cg:'hyperliquid',kr:['HYPE'],     w:10, color:'#2dd4bf', fg:'#042521', icon:'https://coin-images.coingecko.com/coins/images/50882/small/hyperliquid.jpg'},
  {sym:'AAVE',name:'Aave',     cg:'aave',     kr:['AAVE'],         w:10, color:'#c86cc0', fg:'#ffffff', icon:'https://coin-images.coingecko.com/coins/images/12645/small/aave-token-round.png?1720472354'},
- {sym:'SKY', name:'Sky',      cg:'sky',      kr:['SKY'],          w:10, color:'#7dd3fc', fg:'#082032', icon:'https://coin-images.coingecko.com/coins/images/39925/small/sky.jpg'}
+ {sym:'LINK',name:'Chainlink',cg:'chainlink',kr:['LINK'],     w:10, color:'#5f7cfb', fg:'#ffffff', icon:'https://coin-images.coingecko.com/coins/images/877/small/Chainlink_Logo_500.png?1760023405'}
 ];
 const OLD_KEY='planoCryptoV1';   // só para migrar, uma vez, dados antigos deste browser
 let price={};
@@ -635,7 +635,7 @@ async function refresh(){
   let got=false, src='';
   // 1.º: Kraken (pública, sem chave)
   try{
-    const pair='XXBTZEUR,XETHZEUR,SOLEUR,HYPEEUR,AAVEEUR,SKYEUR';
+    const pair='XXBTZEUR,XETHZEUR,SOLEUR,HYPEEUR,AAVEEUR,LINKEUR';
     const r=await fetch('https://api.kraken.com/0/public/Ticker?pair='+encodeURIComponent(pair));
     const j=await r.json();const res=j.result||{};let all=true;
     COINS.forEach(c=>{
