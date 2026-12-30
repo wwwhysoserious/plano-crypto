@@ -449,12 +449,12 @@ function copiarTexto(t,btn){
 function buildCoins(){
   const box=el('coins');box.innerHTML='';
   COINS.forEach(c=>{
-    const card=document.createElement('div');card.className='coin';
+    const card=document.createElement('div');card.className='coin';card.dataset.sym=c.sym;
     card.innerHTML=
       '<div class="top">'
       +'<img class="logo" src="'+c.icon+'" alt="'+c.sym+'" onerror="this.style.display=\'none\';var d=this.nextElementSibling;if(d)d.style.display=\'flex\';">'
       +'<div class="dot" style="background:'+c.color+';color:'+c.fg+'">'+c.sym[0]+'</div>'
-      +'<div><div class="sym">'+c.sym+'<button type="button" class="cpicon" id="cp_'+c.sym+'" title="copiar quantidade a comprar" hidden>'+ICON_COPIAR+'</button></div><div class="name">'+c.name+'</div></div>'
+      +'<div><div class="sym">'+c.sym+'<button type="button" class="cpicon" id="cp_'+c.sym+'" title="copiar quantidade a comprar" hidden>'+ICON_COPIAR+'</button></div><div class="name">'+c.name+'</div><div class="name" id="mc_'+c.sym+'" title="capitalização de mercado (CoinGecko)"></div></div>'
       +'<div class="winp"><label>Alvo %</label><input id="w_'+c.sym+'" inputmode="decimal" value="'+c.w+'"></div>'
       +'</div>'
       +'<div class="fields">'
@@ -673,6 +673,53 @@ async function refreshMCI(){
   }
 }
 
+// ===== Ordenação por capitalização de mercado (maior primeiro) =====
+const CAPS={};                    // por símbolo: {mc, p} = última capitalização conhecida e preço a que foi lida
+const CAPS_TTL_MS=10*60*1000;     // depois de uma leitura boa
+const CAPS_RETRY_MS=2*60*1000;    // depois de uma falha (ex.: 429)
+let capsNext=0;
+// entre leituras da CoinGecko, a capitalização acompanha o preço ao vivo
+function capAtual(sym){
+  const k=CAPS[sym];if(!k)return 0;
+  const r=price[sym];
+  return (r&&k.p>0)?k.mc*r.p/k.p:k.mc;
+}
+// Só muda a posição dos cartões existentes (nunca os recria: valores e listeners mantêm-se)
+function sortCoins(){
+  COINS.forEach(c=>{
+    const mc=capAtual(c.sym);
+    if(mc>0)el('mc_'+c.sym).textContent='Cap. '+(mc>=1e9?fmt(mc/1e9).replace('€','B €'):fmt(mc/1e6).replace('€','M €'));
+  });
+  const box=el('coins');
+  const atual=Array.from(box.children);
+  const ordem=atual.slice().sort((a,b)=>capAtual(b.dataset.sym)-capAtual(a.dataset.sym));
+  if(ordem.every((card,i)=>card===atual[i]))return;
+  // o cartão com o foco não sai do DOM (perderia o foco/teclado): os outros movem-se à volta dele
+  const fixo=ordem.find(card=>card.contains(document.activeElement));
+  let antes=!!fixo;
+  ordem.forEach(card=>{
+    if(card===fixo){antes=false;return;}
+    if(antes)box.insertBefore(card,fixo);else box.appendChild(card);
+  });
+}
+async function refreshCaps(){
+  if(Date.now()<capsNext)return;
+  capsNext=Date.now()+CAPS_RETRY_MS;
+  try{
+    const ids=COINS.map(c=>c.cg).join(',');
+    const r=await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&ids='+ids);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    let all=true;
+    COINS.forEach(c=>{
+      const x=j.find(m=>m.id===c.cg);
+      if(x&&x.market_cap>0)CAPS[c.sym]={mc:x.market_cap,p:x.current_price};else all=false;
+    });
+    if(all)capsNext=Date.now()+CAPS_TTL_MS;
+    sortCoins();
+  }catch(e){console.warn('Capitalizações indisponíveis:',e);}
+}
+
 async function refresh(){
   el('status').textContent='A atualizar preços…';
   let got=false, src='';
@@ -705,6 +752,8 @@ async function refresh(){
   lastOk=new Date();
   update();
   el('status').textContent=got?('Fonte: '+src+' · atualizado às '+lastOk.toLocaleTimeString('pt-PT')):'FALHA nas duas fontes — preços podem estar desatualizados. Usa o campo "Preço manual €".';
+  sortCoins();     // com as capitalizações já conhecidas e os preços novos
+  refreshCaps();   // sem await: uma CoinGecko lenta ou em falha não atrasa os preços
 }
 
 function update(){
