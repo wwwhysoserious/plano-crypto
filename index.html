@@ -768,8 +768,8 @@ async function puxarAtivos(){
     const {data,error}=await sb.functions.invoke('plano-atualiza',{body:{p_pin:PIN}});
     if(error)throw error;
     if(!data||!data.ok)throw new Error(String((data&&(data.status||data.erro))||'sem resposta'));
-    const atual=buildData();
     if(data.cfg)atualizarLeituraAutomatica(data.cfg);
+    const atual=buildData();
     COINS.forEach(c=>{if(data.quantidades&&data.quantidades[c.sym]!=null)atual[c.sym].q=String(data.quantidades[c.sym]);});
     applyData(atual);
     update();
