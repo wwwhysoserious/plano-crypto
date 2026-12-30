@@ -158,6 +158,7 @@
     <input id="aporte" class="aporte" inputmode="decimal" placeholder="0,00">
     <div class="rowbtns" style="justify-content:center;margin-top:14px">
       <button id="btnRefresh">Atualizar preços</button>
+      <button id="btnPull">Puxar ativos da Kraken</button>
       <button class="green" id="btnSave">Guardar</button>
       <label><input type="checkbox" id="auto" checked> Auto 60s</label>
     </div>
@@ -176,7 +177,7 @@
   <div class="warn" id="wsum" style="display:none;margin-top:9px"></div>
   <div class="note">
     • "A COMPRAR" = repartição do aporte de hoje pelos desvios até às metas — a soma é sempre igual ao aporte (nunca gasta mais do que o aporte). Se ficares acima da meta numa moeda, ela não recebe compra (a app nunca te diz para vender).<br>
-    • Quantidades e Fiat/Stable vêm da Kraken de 30 em 30 minutos. Se editares as quantidades à mão, carrega em Guardar; alterações não gravadas só se mantêm neste aparelho enquanto a sessão de 15 minutos estiver ativa. Depois de entrares com o PIN, não o volta a pedir durante 15 minutos mesmo que saias e voltes neste aparelho; passado esse tempo volta a ser pedido. Para veres os mesmos dados noutro aparelho, entra com o mesmo PIN de 4 dígitos. Sem ligação à internet não é possível gravar; o estado da gravação aparece no topo da página.<br>
+    • Quantidades e Fiat/Stable vêm da Kraken de 30 em 30 minutos, e podes puxá-los a qualquer momento com o botão «Puxar ativos da Kraken». Se editares as quantidades à mão, carrega em Guardar; alterações não gravadas só se mantêm neste aparelho enquanto a sessão de 15 minutos estiver ativa. Depois de entrares com o PIN, não o volta a pedir durante 15 minutos mesmo que saias e voltes neste aparelho; passado esse tempo volta a ser pedido. Para veres os mesmos dados noutro aparelho, entra com o mesmo PIN de 4 dígitos. Sem ligação à internet não é possível gravar; o estado da gravação aparece no topo da página.<br>
     • Preços: Kraken <code>api.kraken.com/0/public/Ticker</code> (pública, sem chave); CoinGecko só se a Kraken falhar. Dados podem atrasar e diferem do preço de execução na exchange.<br>
     • Fisco (PT): plano todo cripto→cripto não tributa no momento; declarar operações no anexo G1 (Portal das Finanças).<br>
     • Isto não é aconselhamento financeiro. As decisões e as ordens são tuas.
@@ -759,6 +760,29 @@ buildCoins();
 buildChips();
 update();
 el('btnRefresh').addEventListener('click',refresh);
+async function puxarAtivos(){
+  if(!sb||!PIN||!LOADED)return;
+  const b=el('btnPull');b.disabled=true;b.textContent='A puxar…';
+  setBadge(true,'a puxar ativos da Kraken…');
+  try{
+    const {data,error}=await sb.functions.invoke('plano-atualiza',{body:{p_pin:PIN}});
+    if(error)throw error;
+    if(!data||!data.ok)throw new Error(String((data&&(data.status||data.erro))||'sem resposta'));
+    const atual=buildData();
+    if(data.cfg)atualizarLeituraAutomatica(data.cfg);
+    COINS.forEach(c=>{if(data.quantidades&&data.quantidades[c.sym]!=null)atual[c.sym].q=String(data.quantidades[c.sym]);});
+    applyData(atual);
+    update();
+    DIRTY=false;
+    const s=lerSessao();
+    if(s)guardarSessao(PIN,atual,s.ate);
+    setBadge(true,'ativos da Kraken às '+(data.hora||hora()));
+  }catch(e){
+    console.warn('Não puxou ativos:',e);
+    setBadge(false,'não consegui puxar os ativos ⚠️');
+  }finally{b.disabled=false;b.textContent='Puxar ativos da Kraken';}
+}
+el('btnPull').addEventListener('click',puxarAtivos);
 el('btnSave').addEventListener('click',()=>gravar(null,true));
 
 // MCI legendas (botões i): componentes (esquerda) e escala (direita)
