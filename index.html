@@ -773,10 +773,10 @@ async function puxarAtivos(){
     COINS.forEach(c=>{if(data.quantidades&&data.quantidades[c.sym]!=null)atual[c.sym].q=String(data.quantidades[c.sym]);});
     applyData(atual);
     update();
-    DIRTY=false;
+    // não limpa DIRTY: a função só grava quantidades e dados da Kraken; aporte, alvos e preços manuais por guardar continuam por guardar
     const s=lerSessao();
     if(s)guardarSessao(PIN,atual,s.ate);
-    setBadge(true,'ativos da Kraken às '+(data.hora||hora()));
+    setBadge(true,'ativos da Kraken às '+(data.hora||hora())+(DIRTY?' · alterações por guardar ✏️':''));
   }catch(e){
     console.warn('Não puxou ativos:',e);
     setBadge(false,'não consegui puxar os ativos ⚠️');
