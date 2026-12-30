@@ -176,7 +176,7 @@
   <div class="warn" id="wsum" style="display:none;margin-top:9px"></div>
   <div class="note">
     • "A COMPRAR" = repartição do aporte de hoje pelos desvios até às metas — a soma é sempre igual ao aporte (nunca gasta mais do que o aporte). Se ficares acima da meta numa moeda, ela não recebe compra (a app nunca te diz para vender).<br>
-    • Quantidades e Fiat/Stable vêm da Kraken de 30 em 30 minutos. Se editares as quantidades à mão, carrega em Guardar; se fechares a página sem guardar, as alterações perdem-se. Para veres os mesmos dados noutro aparelho, entra com o mesmo PIN de 4 dígitos. Sem ligação à internet não é possível gravar; o estado da gravação aparece no topo da página.<br>
+    • Quantidades e Fiat/Stable vêm da Kraken de 30 em 30 minutos. Se editares as quantidades à mão, carrega em Guardar; alterações não gravadas só se mantêm neste aparelho enquanto a sessão de 15 minutos estiver ativa. Depois de entrares com o PIN, não o volta a pedir durante 15 minutos mesmo que saias e voltes neste aparelho; passado esse tempo volta a ser pedido. Para veres os mesmos dados noutro aparelho, entra com o mesmo PIN de 4 dígitos. Sem ligação à internet não é possível gravar; o estado da gravação aparece no topo da página.<br>
     • Preços: Kraken <code>api.kraken.com/0/public/Ticker</code> (pública, sem chave); CoinGecko só se a Kraken falhar. Dados podem atrasar e diferem do preço de execução na exchange.<br>
     • Fisco (PT): plano todo cripto→cripto não tributa no momento; declarar operações no anexo G1 (Portal das Finanças).<br>
     • Isto não é aconselhamento financeiro. As decisões e as ordens são tuas.
@@ -215,7 +215,7 @@ const OLD_KEY='planoCryptoV1';   // só para migrar, uma vez, dados antigos dest
 let price={};
 let lastOk=null;
 let timer=null;
-let PIN=null;            // só em memória: o PIN é pedido sempre que a página abre
+let PIN=null;            // em memória e, durante 15 min após entrar, na sessão local deste browser
 let saveTimer=null;
 let pendingSave=false;
 let lockMode='unlock';
@@ -310,9 +310,39 @@ function limparEcra(){
   el('status').textContent='';
   update();
 }
+// ===== Sessão de 15 min: não volta a pedir o PIN ao sair e regressar dentro do prazo =====
+const SESS_KEY='planoSessaoV1';
+const SESS_MS=15*60*1000;
+let sessTimer=null;
+function limparSessao(){try{localStorage.removeItem(SESS_KEY);}catch(e){}if(sessTimer){clearTimeout(sessTimer);sessTimer=null;}}
+function lerSessao(){
+  try{
+    const s=JSON.parse(localStorage.getItem(SESS_KEY)||'null');
+    if(s&&typeof s.ate==='number'&&s.ate>Date.now()&&/^[0-9]{4}$/.test(String(s.pin||'')))return s;
+  }catch(e){}
+  limparSessao();
+  return null;
+}
+function guardarSessao(p,dados,ateFixo){
+  const ate=ateFixo||Date.now()+SESS_MS;
+  try{localStorage.setItem(SESS_KEY,JSON.stringify({ate,pin:p,dados:dados||null}));}catch(e){}
+  if(sessTimer)clearTimeout(sessTimer);
+  sessTimer=setTimeout(expirarSessao,Math.max(0,ate-Date.now())+500);
+}
+function expirarSessao(){
+  if(lerSessao())return;
+  PIN=null;LOADED=false;
+  apagarLocal();
+  limparEcra();
+  lockShow('unlock');
+  el('lock').style.display='flex';
+  setBadge(true,'sessão terminada — entra com o PIN');
+}
 function sair(){
   if(!PIN)return;
-  // Não grava nada: as alterações por guardar ficam no ecrã até voltares com o PIN.
+  const s=lerSessao();
+  if(s){guardarSessao(PIN,buildData(),s.ate);return;}
+  // Não grava nada na base de dados: as alterações por guardar ficam no ecrã até voltares com o PIN.
   PIN=null;
   apagarLocal();
   if(!DIRTY)limparEcra();
@@ -354,6 +384,17 @@ function lockBloqueado(seg){
   setTimeout(()=>{el('btnPin').disabled=false;lockMsg('');},seg*1000);
 }
 async function lockStart(){
+  const s=lerSessao();
+  if(s){
+    PIN=s.pin;LOADED=true;
+    applyData(s.dados||null);
+    update();
+    el('lock').style.display='none';
+    setBadge(true,'sessão até '+new Date(s.ate).toLocaleTimeString('pt-PT'));
+    if(sessTimer)clearTimeout(sessTimer);
+    sessTimer=setTimeout(expirarSessao,Math.max(0,s.ate-Date.now())+500);
+    return;
+  }
   if(!sb){lockShow('unlock');lockMsg('Sem ligação à base de dados.');return;}
   const {data,error}=await sb.rpc('plano_status');
   if(error||!data){lockShow('unlock');lockMsg('Sem ligação à base de dados. Recarrega a página.');return;}
@@ -384,6 +425,7 @@ async function abrirCom(p){
       else{await migrarLocal();}   // só migra dados antigos se a base de dados estiver vazia
     }
     update();
+    guardarSessao(p,tinhaAlteracoes?buildData():(data.data||buildData()));
     el('lock').style.display='none';
     if(tinhaAlteracoes)setBadge(true,'alterações por guardar ✏️');
     else setBadge(true,'carregado ☁️ '+hora());
