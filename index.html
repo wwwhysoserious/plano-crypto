@@ -779,7 +779,9 @@ async function puxarAtivos(){
     setBadge(true,'ativos da Kraken às '+(data.hora||hora())+(DIRTY?' · alterações por guardar ✏️':''));
   }catch(e){
     console.warn('Não puxou ativos:',e);
-    setBadge(false,'não consegui puxar os ativos ⚠️');
+    let detalhe='';
+    try{const ctx=JSON.parse(String((e&&e.context&&e.context.text)||''));detalhe=String(ctx.status||ctx.erro||'');}catch(_){}
+    setBadge(false,'não consegui puxar os ativos'+(detalhe?' ('+detalhe+')':'')+' ⚠️');
   }finally{b.disabled=false;b.textContent='Puxar ativos da Kraken';}
 }
 el('btnPull').addEventListener('click',puxarAtivos);
